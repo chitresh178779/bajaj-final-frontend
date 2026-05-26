@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeskFlow | Support Ticket Triage Board</title>
+  <meta name="description" content="A state-of-the-art Ticket Triage Board with live SLA tracking and smart status transitions.">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="logo-container">
+      <div class="logo-icon"><i class="fa-solid fa-bolt"></i></div>
+      <div class="logo-text">Desk<span>Flow</span></div>
+    </div>
+    
+    <div class="header-right">
+      <div class="server-status" id="serverStatus">
+        <span class="status-dot pulsing"></span>
+        <span class="status-label">Checking Server...</span>
+      </div>
+      <button class="btn btn-primary" id="openCreateModalBtn">
+        <i class="fa-solid fa-plus"></i> New Ticket
+      </button>
+    </div>
+  </header>
+
+  <main class="app-container">
+    
+    <!-- Stats Strip -->
+    <section class="stats-strip" id="statsStrip">
+      <div class="stat-card" data-filter="open" id="statCardOpen">
+        <div class="stat-icon open-theme"><i class="fa-solid fa-envelope-open"></i></div>
+        <div class="stat-content">
+          <span class="stat-value" id="statValOpen">0</span>
+          <span class="stat-label">Open Tickets</span>
+        </div>
+      </div>
+      <div class="stat-card" data-filter="in_progress" id="statCardProgress">
+        <div class="stat-icon progress-theme"><i class="fa-solid fa-spinner"></i></div>
+        <div class="stat-content">
+          <span class="stat-value" id="statValProgress">0</span>
+          <span class="stat-label">In Progress</span>
+        </div>
+      </div>
+      <div class="stat-card" data-filter="resolved" id="statCardResolved">
+        <div class="stat-icon resolved-theme"><i class="fa-solid fa-square-check"></i></div>
+        <div class="stat-content">
+          <span class="stat-value" id="statValResolved">0</span>
+          <span class="stat-label">Resolved</span>
+        </div>
+      </div>
+      <div class="stat-card" data-filter="closed" id="statCardClosed">
+        <div class="stat-icon closed-theme"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="stat-content">
+          <span class="stat-value" id="statValClosed">0</span>
+          <span class="stat-label">Closed</span>
+        </div>
+      </div>
+      <div class="stat-card warning-card" data-filter="breached" id="statCardBreached">
+        <div class="stat-icon breached-theme"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="stat-content">
+          <span class="stat-value text-glow-red" id="statValBreached">0</span>
+          <span class="stat-label">SLA Breached (Open)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Controls & Filters -->
+    <section class="controls-bar">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" id="searchInput" placeholder="Search by subject, email, or description...">
+        <button id="clearSearchBtn" class="clear-search-btn hide"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      
+      <div class="filter-controls">
+        <!-- Priority Filter -->
+        <div class="select-wrapper">
+          <i class="fa-solid fa-triangle-exclamation select-icon"></i>
+          <select id="priorityFilter">
+            <option value="">All Priorities</option>
+            <option value="low">Low Priority</option>
+            <option value="medium">Medium Priority</option>
+            <option value="high">High Priority</option>
+            <option value="urgent">Urgent Priority</option>
+          </select>
+        </div>
+
+        <!-- SLA Filter -->
+        <div class="select-wrapper">
+          <i class="fa-solid fa-clock select-icon"></i>
+          <select id="slaFilter">
+            <option value="">All SLA Statuses</option>
+            <option value="normal">Normal SLA</option>
+            <option value="breached">SLA Breached</option>
+          </select>
+        </div>
+
+        <!-- View Switcher Toggle -->
+        <div class="view-switcher">
+          <button class="view-btn active" id="viewKanbanBtn" title="Kanban Board View">
+            <i class="fa-solid fa-table-columns"></i>
+          </button>
+          <button class="view-btn" id="viewListBtn" title="Detailed List View">
+            <i class="fa-solid fa-list-ul"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Filters Display -->
+    <div class="active-filters-row hide" id="activeFiltersRow">
+      <span class="active-title">Active Filters:</span>
+      <div class="active-chips" id="activeChips"></div>
+      <button class="btn-clear-all" id="clearAllFiltersBtn">Clear All</button>
+    </div>
+
+    <!-- Triage Board Views Container -->
+    <div class="triage-board-wrapper">
+      
+      <!-- KANBAN BOARD VIEW -->
+      <section class="board-view" id="boardView">
+        <!-- Open Lane -->
+        <div class="board-lane" data-status="open">
+          <div class="lane-header open-header">
+            <div class="lane-title">
+              <span class="lane-indicator"></span>
+              Open
+            </div>
+            <span class="lane-count" id="countLaneOpen">0</span>
+          </div>
+          <div class="lane-cards" id="laneCardsOpen">
+            <!-- Dynamic Ticket Cards -->
+          </div>
+        </div>
+
+        <!-- In Progress Lane -->
+        <div class="board-lane" data-status="in_progress">
+          <div class="lane-header progress-header">
+            <div class="lane-title">
+              <span class="lane-indicator"></span>
+              In Progress
+            </div>
+            <span class="lane-count" id="countLaneProgress">0</span>
+          </div>
+          <div class="lane-cards" id="laneCardsProgress">
+            <!-- Dynamic Ticket Cards -->
+          </div>
+        </div>
+
+        <!-- Resolved Lane -->
+        <div class="board-lane" data-status="resolved">
+          <div class="lane-header resolved-header">
+            <div class="lane-title">
+              <span class="lane-indicator"></span>
+              Resolved
+            </div>
+            <span class="lane-count" id="countLaneResolved">0</span>
+          </div>
+          <div class="lane-cards" id="laneCardsResolved">
+            <!-- Dynamic Ticket Cards -->
+          </div>
+        </div>
+
+        <!-- Closed Lane -->
+        <div class="board-lane" data-status="closed">
+          <div class="lane-header closed-header">
+            <div class="lane-title">
+              <span class="lane-indicator"></span>
+              Closed
+            </div>
+            <span class="lane-count" id="countLaneClosed">0</span>
+          </div>
+          <div class="lane-cards" id="laneCardsClosed">
+            <!-- Dynamic Ticket Cards -->
+          </div>
+        </div>
+      </section>
+
+      <!-- RICH LIST VIEW -->
+      <section class="list-view hide" id="listView">
+        <div class="list-table-header">
+          <div class="col-id">Ticket ID</div>
+          <div class="col-subject">Subject</div>
+          <div class="col-email">Customer</div>
+          <div class="col-priority">Priority</div>
+          <div class="col-status">Status</div>
+          <div class="col-age">Ticket Age</div>
+          <div class="col-actions">Actions</div>
+        </div>
+        <div class="list-table-body" id="listTableBody">
+          <!-- Dynamic List Rows -->
+        </div>
+      </section>
+
+      <!-- Empty State -->
+      <div class="empty-state hide" id="emptyState">
+        <div class="empty-icon"><i class="fa-solid fa-folder-open"></i></div>
+        <h3>No Tickets Found</h3>
+        <p>No tickets match your search filters. Try refining your parameters or create a new support ticket.</p>
+        <button class="btn btn-secondary btn-sm" id="resetFiltersEmptyBtn">Reset Filters</button>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- CREATE TICKET MODAL -->
+  <div class="modal-backdrop" id="createModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Create Support Ticket</h2>
+        <button class="close-modal-btn" id="closeCreateModalBtn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="createTicketForm" novalidate>
+        <div class="modal-body">
+          <!-- Form Errors Summary -->
+          <div class="form-error-summary hide" id="createFormError"></div>
+          
+          <div class="form-group">
+            <label for="createSubject">Subject <span class="required">*</span></label>
+            <input type="text" id="createSubject" placeholder="e.g. Cannot log in to payment gateway" required>
+            <span class="field-error" id="errSubject"></span>
+          </div>
+          
+          <div class="form-group">
+            <label for="createDescription">Description <span class="required">*</span></label>
+            <textarea id="createDescription" rows="4" placeholder="Describe the issue in detail..." required></textarea>
+            <span class="field-error" id="errDescription"></span>
+          </div>
+          
+          <div class="form-row">
+            <div class="form-group">
+              <label for="createEmail">Customer Email <span class="required">*</span></label>
+              <input type="email" id="createEmail" placeholder="customer@company.com" required>
+              <span class="field-error" id="errEmail"></span>
+            </div>
+            
+            <div class="form-group">
+              <label for="createPriority">Priority <span class="required">*</span></label>
+              <div class="select-wrapper">
+                <select id="createPriority" required>
+                  <option value="" disabled selected>Select priority...</option>
+                  <option value="low">Low (SLA: 72 hrs)</option>
+                  <option value="medium">Medium (SLA: 24 hrs)</option>
+                  <option value="high">High (SLA: 4 hrs)</option>
+                  <option value="urgent">Urgent (SLA: 1 hr)</option>
+                </select>
+              </div>
+              <span class="field-error" id="errPriority"></span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelCreateModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submitCreateBtn">
+            <span class="btn-text">Submit Ticket</span>
+            <span class="btn-loading hide"><i class="fa-solid fa-spinner fa-spin"></i> Saving...</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TICKET DETAILS MODAL (SLIDE OUT DRAWER STYLE) -->
+  <div class="modal-backdrop" id="detailsModal">
+    <div class="details-drawer">
+      <div class="drawer-header">
+        <div class="drawer-title-row">
+          <span class="ticket-id" id="detailTicketId">#DF-839A2</span>
+          <button class="close-modal-btn" id="closeDetailsBtn"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <h2 id="detailSubject">Database backup script failing with out-of-disk-space error</h2>
+      </div>
+      
+      <div class="drawer-body">
+        <!-- SLA Status banner -->
+        <div class="sla-banner" id="detailSlaBanner">
+          <div class="sla-banner-icon"><i class="fa-solid fa-clock"></i></div>
+          <div class="sla-banner-text">
+            <span class="sla-label">SLA Target:</span>
+            <span class="sla-countdown" id="detailSlaCountdown">--</span>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h3>Description</h3>
+          <p class="description-text" id="detailDescription">Detailed description goes here...</p>
+        </div>
+
+        <div class="drawer-section">
+          <h3>Customer Details</h3>
+          <div class="customer-info-card">
+            <div class="customer-avatar"><i class="fa-solid fa-user"></i></div>
+            <div class="customer-meta">
+              <span class="customer-email" id="detailEmail">customer@domain.com</span>
+              <span class="customer-label">Support requester</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer-section">
+          <h3>Status Management</h3>
+          <div class="transition-container">
+            <p class="section-hint">Transition rules enforce sequential state changes (Open ⇄ In Progress ⇄ Resolved ⇄ Closed).</p>
+            
+            <div class="transition-buttons" id="transitionButtonsContainer">
+              <!-- Dynamically rendered state buttons -->
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer-section grid-section">
+          <div class="meta-item">
+            <span class="meta-label">Priority</span>
+            <span class="badge" id="detailPriority">Urgent</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Current Status</span>
+            <span class="badge" id="detailStatus">In Progress</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Created At</span>
+            <span class="meta-time" id="detailCreatedAt">2026-05-25 14:32</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Resolved At</span>
+            <span class="meta-time" id="detailResolvedAt">Not Resolved</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button class="btn btn-danger" id="deleteTicketBtn">
+          <i class="fa-solid fa-trash-can"></i> Delete Ticket
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Application Logic -->
+  <script src="app.js" type="module"></script>
+</body>
+</html>
