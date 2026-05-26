@@ -3,7 +3,7 @@
  * State management, Live Real-time SLA Timers, and Transition Rules Enforcement
  */
 
-const API_BASE = 'http://localhost:5000/tickets';
+const API_BASE = 'https://bajaj-final-backend.onrender.com/tickets';
 
 // State Management
 let state = {
